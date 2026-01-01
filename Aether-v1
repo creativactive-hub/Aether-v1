@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Aether | Daily Peace</title>
+    <style>
+        :root { 
+            --accent: #14b8a6; 
+            --bg: #010409; 
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        body, html { 
+            margin: 0; padding: 0; width: 100%; height: 100%; 
+            background: var(--bg); color: #f8fafc; 
+            font-family: 'Inter', -apple-system, sans-serif; 
+            overflow: hidden;
+        }
+
+        /* --- THE KINETIC VOID --- */
+        #canvas-container {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1;
+        }
+
+        /* --- UI LAYER --- */
+        .ui-layer {
+            position: relative; z-index: 10; width: 100%; height: 100%;
+            display: flex; justify-content: center; align-items: center;
+            background: radial-gradient(circle at center, transparent 0%, var(--bg) 90%);
+        }
+
+        #sound-toggle {
+            position: fixed; top: 30px; right: 30px; z-index: 100; cursor: pointer;
+            font-size: 0.6rem; letter-spacing: 0.3em; color: var(--accent);
+            text-transform: uppercase; opacity: 0.6;
+        }
+
+        .container { width: 100%; max-width: 400px; padding: 30px; }
+
+        .page { display: none; flex-direction: column; align-items: center; text-align: center; }
+        .active { display: flex; animation: fadeIn 2s ease forwards; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: scale(1); } }
+
+        h1 { font-weight: 200; letter-spacing: 0.6em; text-transform: uppercase; font-size: 1.2rem; color: var(--accent); margin-bottom: 0.5rem; }
+        p { font-weight: 300; color: #94a3b8; line-height: 1.8; margin-bottom: 2.5rem; font-size: 0.85rem; }
+
+        textarea { 
+            width: 100%; height: 120px; background: transparent; border: none;
+            border-bottom: 1px solid var(--border); color: white; padding: 10px 0;
+            font-size: 1.1rem; outline: none; transition: all 0.5s ease;
+            box-sizing: border-box; line-height: 1.6; resize: none; font-weight: 300; margin-bottom: 20px;
+        }
+        textarea:focus { border-bottom-color: var(--accent); }
+
+        .btn-stack { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+
+        button { 
+            background: white; color: black; border: none; padding: 18px; 
+            border-radius: 2px; font-size: 0.7rem; letter-spacing: 0.3em;
+            text-transform: uppercase; cursor: pointer; transition: 0.4s;
+        }
+        button:hover { background: var(--accent); color: white; }
+        
+        .begin-btn { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+        .voice-btn { background: transparent; color: var(--accent); border: 1px solid var(--border); }
+        .recording { background: rgba(239, 68, 68, 0.1) !important; border-color: #ef4444 !important; color: #ef4444 !important; }
+
+        .insight-box { border-left: 1px solid var(--accent); padding-left: 20px; text-align: left; }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"><canvas id="voidCanvas"></canvas></div>
+    
+    <div id="sound-toggle" onclick="toggleMute()">Atmosphere: <span id="status">Silenced</span></div>
+
+    <div class="ui-layer">
+        <div class="container">
+            <div id="home" class="page active">
+                <h1>Aether</h1>
+                <p>A space for the unspoken.<br>Breath in. Begin your journey.</p>
+                <button class="begin-btn" onclick="show('step1')">Enter the Void</button>
+            </div>
+
+            <div id="step1" class="page">
+                <h1>Observe</h1>
+                <p>What is one thing that happened today?</p>
+                <textarea id="ans1" placeholder="Describe..."></textarea>
+                <div class="btn-stack">
+                    <button id="rec1" class="voice-btn" onclick="toggleVoice('ans1', 'rec1')">Use Voice</button>
+                    <button onclick="show('step2')">Continue</button>
+                </div>
+            </div>
+
+            <div id="step2" class="page">
+                <h1>The Hidden</h1>
+                <p>What is a thought you kept to yourself?</p>
+                <textarea id="ans2" placeholder="Reveal..."></textarea>
+                <div class="btn-stack">
+                    <button id="rec2" class="voice-btn" onclick="toggleVoice('ans2', 'rec2')">Use Voice</button>
+                    <button onclick="show('step3')">Continue</button>
+                </div>
+            </div>
+
+            <div id="step3" class="page">
+                <h1>The Heart</h1>
+                <p>How do you feel in this moment?</p>
+                <textarea id="ans3" placeholder="Identify..."></textarea>
+                <div class="btn-stack">
+                    <button id="rec3" class="voice-btn" onclick="toggleVoice('ans3', 'rec3')">Use Voice</button>
+                    <button onclick="show('step4')">Continue</button>
+                </div>
+            </div>
+
+            <div id="step4" class="page">
+                <h1>The Lesson</h1>
+                <p>What did today try to teach you?</p>
+                <textarea id="ans4" placeholder="Meaning..."></textarea>
+                <div class="btn-stack">
+                    <button id="rec4" class="voice-btn" onclick="toggleVoice('ans4', 'rec4')">Use Voice</button>
+                    <button onclick="finish()">Finish</button>
+                </div>
+            </div>
+
+            <div id="step5" class="page">
+                <h1>Integrated</h1>
+                <div class="insight-box"><p id="insight-text"></p></div>
+                <button onclick="location.reload()">Return</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- KINETIC STARFIELD ENGINE ---
+        const canvas = document.getElementById('voidCanvas');
+        const ctx = canvas.getContext('2d');
+        let stars = [];
+        let speed = 0.5;
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.onresize = resize;
+        resize();
+
+        class Star {
+            constructor() {
+                this.x = (Math.random() - 0.5) * canvas.width;
+                this.y = (Math.random() - 0.5) * canvas.height;
+                this.z = Math.random() * canvas.width;
+            }
+            update() {
+                this.z -= speed;
+                if (this.z <= 0) {
+                    this.z = canvas.width;
+                    this.x = (Math.random() - 0.5) * canvas.width;
+                    this.y = (Math.random() - 0.5) * canvas.height;
+                }
+            }
+            show() {
+                let sx = (this.x / this.z) * canvas.width / 2 + canvas.width / 2;
+                let sy = (this.y / this.z) * canvas.height / 2 + canvas.height / 2;
+                let r = (1 - this.z / canvas.width) * 2;
+                ctx.fillStyle = "white";
+                ctx.beginPath();
+                ctx.arc(sx, sy, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        for (let i = 0; i < 400; i++) stars.push(new Star());
+
+        function animate() {
+            ctx.fillStyle = "black";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            stars.forEach(s => { s.update(); s.show(); });
+            requestAnimationFrame(animate);
+        }
+        animate();
+
+        // --- AUDIO ENGINE ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let drones = []; let isMuted = true;
+        let masterGain = audioCtx.createGain(); masterGain.connect(audioCtx.destination);
+
+        function toggleMute() {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            if (drones.length === 0) {
+                [55, 110].forEach((f, i) => {
+                    let osc = audioCtx.createOscillator();
+                    let g = audioCtx.createGain();
+                    osc.frequency.value = f;
+                    osc.connect(g); g.connect(masterGain);
+                    g.gain.value = 0; osc.start();
+                    drones.push({ g, max: i === 0 ? 0.05 : 0.02 });
+                });
+            }
+            isMuted = !isMuted;
+            document.getElementById('status').innerText = isMuted ? "Silenced" : "Active";
+            drones.forEach(d => d.g.gain.setTargetAtTime(isMuted ? 0 : d.max, audioCtx.currentTime, 1));
+        }
+
+        // --- SPEECH ENGINE ---
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition;
+        let isRecording = false;
+        let activeTextArea = null;
+
+        if (SpeechRec) {
+            recognition = new SpeechRec();
+            recognition.continuous = true;
+            recognition.onresult = (e) => {
+                const t = e.results[e.resultIndex][0].transcript;
+                if (activeTextArea) activeTextArea.value += (activeTextArea.value ? ' ' : '') + t;
+            };
+        }
+
+        function toggleVoice(id, bId) {
+            activeTextArea = document.getElementById(id);
+            const btn = document.getElementById(bId);
+            if (!isRecording) {
+                isRecording = true;
+                btn.textContent = "Listening...";
+                btn.classList.add('recording');
+                speed = 0.1; // Slow down stars while talking
+                recognition.start();
+            } else {
+                isRecording = false;
+                btn.textContent = "Use Voice";
+                btn.classList.remove('recording');
+                speed = 0.5;
+                recognition.stop();
+            }
+        }
+
+        function show(id) {
+            speed = (id === 'home') ? 0.5 : 1.5; // Speed up during transitions
+            setTimeout(() => { speed = 0.5; }, 1000);
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function finish() {
+            show('step5');
+            const text = document.getElementById('ans4').value;
+            document.getElementById('insight-text').innerText = text.length > 5 ? 
+                "You have found meaning in the noise. Carry this lesson with you." : 
+                "The stars witness your journey. Silence is also a form of progress.";
+        }
+    </script>
+</body>
+</html>
